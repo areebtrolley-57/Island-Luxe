@@ -21,26 +21,22 @@ jobs:
         id: project
         shell: bash
         run: |
-          echo "Checking uploaded files..."
           ls -la
-
           shopt -s nullglob nocaseglob
           zips=( *.zip )
 
           if [ "${#zips[@]}" -ne 1 ]; then
-            echo "ERROR: Upload exactly one project ZIP to the repository."
+            echo "ERROR: Upload exactly one ZIP file."
             exit 1
           fi
 
           ZIP_FILE="${zips[0]}"
-          echo "Found ZIP: $ZIP_FILE"
-
           unzip -t "$ZIP_FILE"
 
           mkdir -p "$RUNNER_TEMP/extracted"
           unzip -o "$ZIP_FILE" -d "$RUNNER_TEMP/extracted"
 
-          PROJECT_FILE=$(find "$RUNNER_TEMP/extracted" -type f -name settings.gradle -print -quit)
+          PROJECT_FILE=$(find "$RUNNER_TEMP/extracted" -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
 
           if [ -z "$PROJECT_FILE" ]; then
             echo "ERROR: Android project not found."
@@ -48,10 +44,6 @@ jobs:
           fi
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
-
-          test -f "$PROJECT_DIR/app/build.gradle"
-
-          echo "Project directory: $PROJECT_DIR"
           echo "directory=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
       - name: Install Java 17
@@ -60,11 +52,19 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Prepare Android SDK
-        shell: bash
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '12266719'
+          packages: 'platform-tools platforms;android-35 build-tools;34.0.0'
+          accept-android-sdk-licenses: 'yes'
+          log-accepted-android-sdk-licenses: 'false'
+
+      - name: Verify Android SDK
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;34.0.0"
+          command -v sdkmanager
+          sdkmanager --version
+          echo "Android SDK: $ANDROID_HOME"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -89,4 +89,3 @@ jobs:
           path: Island-Luxe.apk
           if-no-files-found: error
           retention-days: 30
-
